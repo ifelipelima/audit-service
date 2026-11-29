@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 from app.models.audit_event import AuditEvent
 from app.repositories.audit_event import AuditEventRepository
 from app.schemas.audit_event import AuditEventCreate, AuditEventFilters
+from app.schemas.event_statistics import EventStatistics
 
 
 class AuditEventConflictError(Exception):
@@ -35,6 +36,15 @@ class AuditEventService:
     def __init__(self, session: Session):
         self.session = session
         self.repository = AuditEventRepository(session)
+
+    def get_statistics(
+        self,
+        application_id: UUID,
+        filters: AuditEventFilters
+    ) -> EventStatistics:
+        statistics = self.repository.get_statistics(application_id, filters)
+
+        return EventStatistics.model_validate(statistics)
 
     def register(
         self, application_id: UUID, data: AuditEventCreate
