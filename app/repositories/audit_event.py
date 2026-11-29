@@ -22,7 +22,7 @@ class AuditEventRepository:
             select(
                 func.count(), func.count(func.distinct(events.c.actor_id))
             ).select_from(events)
-        ).one
+        ).one()
 
         events_by_action = dict(
             self.session.execute(
