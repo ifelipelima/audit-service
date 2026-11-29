@@ -14,6 +14,7 @@ from app.schemas.audit_event import (
     AuditEventPage,
     AuditEventRead,
 )
+from app.schemas.event_statistics import EventStatistics
 from app.services.audit_event import (
     AuditEventConflictError,
     AuditEventNotFoundError,
@@ -60,6 +61,21 @@ def create_event(
 
     return AuditEventCreated.model_validate(event)
 
+@router.get("/stats", response_model=EventStatistics)
+def get_event_statistics(
+    application: CurrentApplication,
+    session: DbSession,
+    filters: Annotated[AuditEventFilters, Query()],
+) -> EventStatistics:
+    try:
+        statistics = AuditEventService(session).get_statistics(application.id, filters)
+    except InvalidPeriodError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail="occurred_from must be before occurred_to.",
+        ) from exc
+
+    return statistics
 
 @router.get("", response_model=AuditEventPage)
 def list_events(
