@@ -1,5 +1,6 @@
 from pydantic import BaseModel
 
+
 class EventStatistics(BaseModel):
     total_events: int
     unique_actors: int
