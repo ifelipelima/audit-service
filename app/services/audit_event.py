@@ -42,6 +42,7 @@ class AuditEventService:
         application_id: UUID,
         filters: AuditEventFilters
     ) -> EventStatistics:
+        self._validate_period(filters)
         statistics = self.repository.get_statistics(application_id, filters)
 
         return EventStatistics.model_validate(statistics)
@@ -80,12 +81,7 @@ class AuditEventService:
         limit: int,
         offset: int,
     ) -> list[AuditEvent]:
-        if (
-            filters.occurred_from is not None
-            and filters.occurred_to is not None
-            and filters.occurred_from > filters.occurred_to
-        ):
-            raise InvalidPeriodError()
+        self._validate_period(filters)
         return self.repository.list(application_id, filters, limit, offset)
 
     def get(self, application_id: UUID, id: UUID) -> AuditEvent:
@@ -99,3 +95,12 @@ class AuditEventService:
         if not _same_content(existing, data):
             raise AuditEventConflictError(data.event_id)
         return existing
+
+    @staticmethod
+    def _validate_period(filters: AuditEventFilters) -> None:
+        if (
+            filters.occurred_from is not None
+            and filters.occurred_to is not None
+            and filters.occurred_from > filters.occurred_to
+        ):
+            raise InvalidPeriodError()
