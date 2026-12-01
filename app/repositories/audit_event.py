@@ -59,6 +59,20 @@ class AuditEventRepository:
         )
         return self.session.scalar(stmt)
 
+    def list_for_export(
+        self,
+        application_id: UUID,
+        filters: AuditEventFilters,
+        max_rows: int,
+    ) -> list[AuditEvent]:
+        stmt = (
+            self._build_filtered_query(application_id, filters)
+            .order_by(AuditEvent.occurred_at.desc(), AuditEvent.created_at.desc())
+            .limit(max_rows)
+        )
+
+        return list(self.session.scalars(stmt))
+
     def list(
         self,
         application_id: UUID,
