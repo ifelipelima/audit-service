@@ -98,9 +98,9 @@ def test_export_csv(service, repository):
     filters = AuditEventFilters(actor_id="user-25")
     repository.list_for_export.return_value = [make_event()]
 
-    content = service.export_csv(APPLICATION_ID, filters)
+    rows = service.export_csv(APPLICATION_ID, filters)
 
-    assert len(parse(content)) == 1
+    assert len(parse("".join(rows))) == 1
     repository.list_for_export.assert_called_once_with(APPLICATION_ID, filters, 3)
 
 
