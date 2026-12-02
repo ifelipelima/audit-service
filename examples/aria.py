@@ -10,6 +10,7 @@ Execução, a partir da raiz do repositório:
 
 import os
 from datetime import UTC, datetime
+from pathlib import Path
 from uuid import uuid4
 
 from client.audit_client import AuditClient, AuditClientError
@@ -54,6 +55,12 @@ def main() -> None:
         print(f"Últimos eventos de documentos da Aria ({len(page['items'])}):")
         for event in page["items"]:
             print(f"  {event['occurred_at']}  {event['action']}  {event['resource_id']}")
+
+        csv_content = audit.export_events(resource_id=document_id)
+        output = Path(f"aria-{document_id}.csv")
+        output.write_text(csv_content, encoding="utf-8-sig")
+        rows = len(csv_content.splitlines()) - 1
+        print(f"Histórico do documento exportado para {output} ({rows} eventos)")
 
 
 if __name__ == "__main__":
