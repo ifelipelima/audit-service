@@ -104,10 +104,24 @@ Todas as rotas de eventos exigem o header `X-API-Key` com a chave recebida no ca
 | POST | `/api/v1/events` | `201` evento criado · `200` reenvio idêntico · `409` mesmo `event_id` com outro conteúdo |
 | GET | `/api/v1/events` | Lista paginada, do mais recente para o mais antigo |
 | GET | `/api/v1/events/{id}` | `200` evento · `404` inexistente ou de outra aplicação |
+| GET | `/api/v1/events/export` | Arquivo CSV com os eventos filtrados |
 
 Filtros de `GET /api/v1/events`: `actor_id`, `action`, `resource_type`, `resource_id`, `occurred_from` e `occurred_to` (com fuso horário). Paginação: `limit` (padrão 20, máximo 100) e `offset` (padrão 0).
 
 Se o banco estiver indisponível, a API responde `503`.
+
+### Exportação em CSV
+
+`GET /api/v1/events/export` devolve os eventos da aplicação em um arquivo `audit-events.csv`, do mais recente para o mais antigo. Aceita os mesmos filtros de `GET /api/v1/events`, sem paginação.
+
+- Colunas: `id`, `event_id`, `actor_id`, `action`, `resource_type`, `resource_id`, `occurred_at`, `details` (em JSON) e `created_at`.
+- O arquivo é UTF-8 com BOM, para o Excel exibir os acentos corretamente.
+- Valores iniciados por `=`, `+`, `-` ou `@` recebem um apóstrofo na frente, para a planilha não executá-los como fórmula.
+- Cada exportação tem limite de 10.000 eventos. Acima disso, a API responde `422` e pede filtros mais restritos.
+
+```bash
+curl -H "X-API-Key: aud_..." "http://localhost:8000/api/v1/events/export?actor_id=user-25" -o audit-events.csv
+```
 
 ### Cliente reutilizável
 
@@ -125,6 +139,7 @@ with AuditClient("http://localhost:8000", api_key="aud_...") as audit:
         "occurred_at": "2026-11-20T14:00:00Z",
     })
     audit.list_events(actor_id="user-25", limit=10)
+    csv_content = audit.export_events(actor_id="user-25")
 ```
 
 ### Exemplos de consumo
@@ -132,7 +147,7 @@ with AuditClient("http://localhost:8000", api_key="aud_...") as audit:
 Dois consumidores independentes, cada um com a própria API Key, estão em `examples/`:
 
 - `maneja.py`: registra a ocupação de um terreno, reenvia um evento para demonstrar a idempotência e consulta o histórico.
-- `aria.py`: registra ações sobre um documento e demonstra o conflito ao reutilizar um `event_id`.
+- `aria.py`: registra ações sobre um documento, demonstra o conflito ao reutilizar um `event_id` e exporta o histórico do documento para `aria-<documento>.csv`.
 
 Cadastre as duas aplicações em `POST /api/v1/applications/` (com `X-Admin-Key`) e execute, a partir da raiz do repositório:
 

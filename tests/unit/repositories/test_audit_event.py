@@ -74,3 +74,18 @@ def test_list_applies_filters_and_pagination():
     assert "occupation.ended" in params.values()
     assert params["param_1"] == 10
     assert params["param_2"] == 20
+
+
+def test_list_for_export_applies_filters_and_limit():
+    session = Mock(spec=Session)
+    session.scalars.return_value = []
+    application_id = uuid4()
+    filters = AuditEventFilters(actor_id="user-25")
+
+    result = AuditEventRepository(session).list_for_export(application_id, filters, 50)
+
+    assert result == []
+    params = session.scalars.call_args.args[0].compile().params
+    assert application_id in params.values()
+    assert "user-25" in params.values()
+    assert 50 in params.values()

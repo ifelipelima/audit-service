@@ -111,3 +111,32 @@ def test_list_events_drops_empty_filters():
     client.list_events(actor_id="user-25", action=None, limit=10)
 
     assert dict(requests[0].url.params) == {"actor_id": "user-25", "limit": "10"}
+
+
+def test_export_events_returns_csv_text():
+    requests = []
+    body = "\ufeffid,event_id\n1,evt-001\n".encode()
+    client = make_client(
+        [httpx.Response(200, content=body, headers={"content-type": "text/csv"})],
+        requests,
+    )
+
+    content = client.export_events(actor_id="user-25", action=None)
+
+    assert content == "id,event_id\n1,evt-001\n"
+    assert requests[0].url.path == "/api/v1/events/export"
+    assert dict(requests[0].url.params) == {"actor_id": "user-25"}
+
+
+def test_export_events_retries_transient_errors():
+    requests = []
+    client = make_client(
+        [
+            httpx.Response(503, json={"detail": "down"}),
+            httpx.Response(200, content=b"id\n", headers={"content-type": "text/csv"}),
+        ],
+        requests,
+    )
+
+    assert client.export_events() == "id\n"
+    assert len(requests) == 2

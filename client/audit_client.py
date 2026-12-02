@@ -70,6 +70,12 @@ class AuditClient:
         params = {k: v for k, v in params.items() if v is not None}
         return self._request("GET", "/events", params=params)
 
+    def export_events(self, **params: Any) -> str:
+        """Exporta os eventos filtrados em CSV. Retorna o conteúdo do arquivo."""
+        params = {k: v for k, v in params.items() if v is not None}
+        response = self._execute("GET", "/events/export", params=params)
+        return response.content.decode("utf-8-sig")
+
     def close(self) -> None:
         self._http.close()
 
@@ -80,6 +86,9 @@ class AuditClient:
         self.close()
 
     def _request(self, method: str, url: str, **kwargs: Any) -> dict[str, Any]:
+        return self._execute(method, url, **kwargs).json()
+
+    def _execute(self, method: str, url: str, **kwargs: Any) -> httpx.Response:
         retrying = Retrying(
             retry=retry_if_exception(_is_retryable),
             stop=stop_after_attempt(self._max_attempts),
@@ -91,11 +100,11 @@ class AuditClient:
                 return self._send_once(method, url, **kwargs)
         raise AssertionError("unreachable")  # pragma: no cover
 
-    def _send_once(self, method: str, url: str, **kwargs: Any) -> dict[str, Any]:
+    def _send_once(self, method: str, url: str, **kwargs: Any) -> httpx.Response:
         response = self._http.request(method, url, **kwargs)
 
         if response.is_success:
-            return response.json()
+            return response
 
         try:
             detail = response.json().get("detail")
