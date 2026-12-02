@@ -4,6 +4,7 @@ from sqlalchemy.exc import OperationalError
 
 from app.api.routes.applications import router as applications_router
 from app.api.routes.events import router as events_router
+from app.api.routes.exports import router as exports_router
 from app.api.routes.health import router as health_router
 
 app = FastAPI(
@@ -23,4 +24,6 @@ def database_unavailable_handler(request: Request, exc: OperationalError):
 
 app.include_router(health_router, prefix="/api/v1")
 app.include_router(applications_router, prefix="/api/v1")
+# Antes de events_router: senão /events/export casaria com /events/{id}.
+app.include_router(exports_router, prefix="/api/v1")
 app.include_router(events_router, prefix="/api/v1")
