@@ -1,7 +1,7 @@
 import csv
 import io
 import json
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator
 from uuid import UUID
 
 from sqlalchemy.orm import Session
@@ -25,7 +25,6 @@ EXPORT_COLUMNS = (
     "created_at",
 )
 
-# Planilhas interpretam células iniciadas por estes caracteres como fórmulas.
 _FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
 
 
@@ -48,15 +47,20 @@ def _cell(value: object) -> str:
     return text
 
 
-def render_csv(events: Iterable[AuditEvent]) -> str:
+def _row(values: Iterable[str]) -> str:
     buffer = io.StringIO()
-    writer = csv.writer(buffer)
-    writer.writerow(EXPORT_COLUMNS)
-
-    for event in events:
-        writer.writerow([_cell(getattr(event, column)) for column in EXPORT_COLUMNS])
-
+    csv.writer(buffer).writerow(values)
     return buffer.getvalue()
+
+
+def iter_csv(events: Iterable[AuditEvent]) -> Iterator[str]:
+    yield _row(EXPORT_COLUMNS)
+    for event in events:
+        yield _row(_cell(getattr(event, column)) for column in EXPORT_COLUMNS)
+
+
+def render_csv(events: Iterable[AuditEvent]) -> str:
+    return "".join(iter_csv(events))
 
 
 class EventExportService:
@@ -64,14 +68,15 @@ class EventExportService:
         self.repository = AuditEventRepository(session)
         self.max_rows = max_rows
 
-    def export_csv(self, application_id: UUID, filters: AuditEventFilters) -> str:
+    def export_csv(
+        self, application_id: UUID, filters: AuditEventFilters
+    ) -> Iterator[str]:
         AuditEventService._validate_period(filters)
 
-        # Busca uma linha a mais para saber se o limite foi ultrapassado.
         events = self.repository.list_for_export(
             application_id, filters, self.max_rows + 1
         )
         if len(events) > self.max_rows:
             raise ExportLimitExceededError(self.max_rows)
 
-        return render_csv(events)
+        return iter_csv(events)

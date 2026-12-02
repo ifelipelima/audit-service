@@ -1,6 +1,8 @@
+from itertools import chain
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
 
 from app.api.dependencies import get_current_application
@@ -18,7 +20,7 @@ router = APIRouter(
 
 @router.get(
     "/export",
-    response_class=Response,
+    response_class=StreamingResponse,
     responses={
         200: {
             "content": {"text/csv": {}},
@@ -31,9 +33,9 @@ def export_events(
     application: Annotated[Application, Depends(get_current_application)],
     session: Annotated[Session, Depends(get_db)],
     filters: Annotated[AuditEventFilters, Query()],
-) -> Response:
+) -> StreamingResponse:
     try:
-        content = EventExportService(session).export_csv(application.id, filters)
+        rows = EventExportService(session).export_csv(application.id, filters)
     except InvalidPeriodError as exc:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
@@ -48,9 +50,8 @@ def export_events(
             ),
         ) from exc
 
-    return Response(
-        # BOM para o Excel reconhecer UTF-8 e exibir acentos corretamente.
-        content="﻿" + content,
+    return StreamingResponse(
+        chain(["\ufeff"], rows),
         media_type="text/csv; charset=utf-8",
         headers={"Content-Disposition": 'attachment; filename="audit-events.csv"'},
     )
