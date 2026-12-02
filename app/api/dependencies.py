@@ -11,8 +11,8 @@ from app.db.session import get_db
 from app.models.application import Application
 from app.repositories.application import ApplicationRepository
 
-admin_key_header = APIKeyHeader(name="X-Admin-Key", auto_error=False)
-application_key_header = APIKeyHeader(name="X-API-Key", auto_error=False)
+admin_key_header = APIKeyHeader(name="X-Admin-Key", scheme_name="AdminAPIKey", auto_error=False)
+application_key_header = APIKeyHeader(name="X-API-Key", scheme_name="ApplicationAPIKey", auto_error=False)
 
 def verify_admin_key(api_key: Annotated[str | None, Depends(admin_key_header)]):
     expected_key = get_settings().admin_api_key
