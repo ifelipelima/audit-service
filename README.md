@@ -13,7 +13,7 @@
 
 O Audit Service é um serviço desenvolvido com Python e FastAPI, seguindo os princípios da Arquitetura Orientada a Serviços (SOA).
 
-A solução tem o objetivo de centralizar o registro e a consulta de eventos de auditoria para diferentes aplicações, oferecendo uma API REST padronizada e independente dos sistemas consumidores.
+A solução centraliza o registro, a consulta, a análise e a exportação de eventos de auditoria para diferentes aplicações, disponibilizando uma API REST padronizada e independente dos sistemas consumidores.
 
 O projeto é desenvolvido como parte da disciplina de Reuso de Software da Universidade Federal do Ceará (UFC) - Campus Quixadá.
 
@@ -87,6 +87,13 @@ A API estará disponível em `http://localhost:8000`.
 - **Swagger UI:** http://localhost:8000/docs
 - **ReDoc:** http://localhost:8000/redoc
 
+### Autenticação
+
+O Audit Service utiliza dois mecanismos de autenticação, cada um com uma responsabilidade específica:
+
+- **X-Admin-Key:** chave administrativa utilizada exclusivamente para cadastrar novas aplicações por meio de `POST /api/v1/applications/`. É configurada na variável `ADMIN_API_KEY` do arquivo `.env`.
+- **X-API-Key:** chave individual gerada no cadastro de cada aplicação, utilizada para autenticar as operações de registro, consulta, estatísticas e exportação de eventos.
+
 ### Testes
 
 Execução dos testes automatizados com pytest:
@@ -97,14 +104,13 @@ Execução dos testes automatizados com pytest:
 
 ### Eventos de auditoria
 
-Todas as rotas de eventos exigem o header `X-API-Key` com a chave recebida no cadastro da aplicação. A aplicação é identificada pela chave, nunca pelo corpo da requisição, e só enxerga os próprios eventos.
-
-| Método | Endpoint | Resposta |
-| --- | --- | --- |
-| POST | `/api/v1/events` | `201` evento criado · `200` reenvio idêntico · `409` mesmo `event_id` com outro conteúdo |
-| GET | `/api/v1/events` | Lista paginada, do mais recente para o mais antigo |
-| GET | `/api/v1/events/{id}` | `200` evento · `404` inexistente ou de outra aplicação |
-| GET | `/api/v1/events/export` | Arquivo CSV com os eventos filtrados |
+| Método | Endpoint                | Resposta                                                                                 |
+| ------ | ----------------------- | ---------------------------------------------------------------------------------------- |
+| POST   | `/api/v1/events`        | `201` evento criado · `200` reenvio idêntico · `409` mesmo `event_id` com outro conteúdo |
+| GET    | `/api/v1/events`        | Lista paginada, do mais recente para o mais antigo                                       |
+| GET    | `/api/v1/events/{id}`   | `200` evento · `404` inexistente ou de outra aplicação                                   |
+| GET    | `/api/v1/events/stats`  | Estatísticas de eventos, atores distintos, ações e tipos de recurso                      |
+| GET    | `/api/v1/events/export` | Arquivo CSV com os eventos filtrados                                                     |
 
 Filtros de `GET /api/v1/events`: `actor_id`, `action`, `resource_type`, `resource_id`, `occurred_from` e `occurred_to` (com fuso horário). Paginação: `limit` (padrão 20, máximo 100) e `offset` (padrão 0).
 
@@ -135,6 +141,7 @@ with AuditClient("http://localhost:8000", api_key="aud_...") as audit:
         "event_id": "evt-001",
         "actor_id": "user-25",
         "action": "occupation.ended",
+        "resource_id": "occ-90",
         "resource_type": "occupation",
         "occurred_at": "2026-11-20T14:00:00Z",
     })
@@ -142,18 +149,16 @@ with AuditClient("http://localhost:8000", api_key="aud_...") as audit:
     csv_content = audit.export_events(actor_id="user-25")
 ```
 
-### Exemplos de consumo
+#### Instalação em projetos externos
 
-Dois consumidores independentes, cada um com a própria API Key, estão em `examples/`:
-
-- `maneja.py`: registra a ocupação de um terreno, reenvia um evento para demonstrar a idempotência e consulta o histórico.
-- `aria.py`: registra ações sobre um documento, demonstra o conflito ao reutilizar um `event_id` e exporta o histórico do documento para `aria-<documento>.csv`.
-
-Cadastre as duas aplicações em `POST /api/v1/applications/` (com `X-Admin-Key`) e execute, a partir da raiz do repositório:
+O AuditClient pode ser instalado diretamente do GitHub como uma biblioteca Python, sem exigir a instalação das dependências do servidor Audit Service.
 
 ```bash
-$env:MANEJA_API_KEY="aud_..."; .\.venv\Scripts\python.exe -m examples.maneja
-$env:ARIA_API_KEY="aud_..."; .\.venv\Scripts\python.exe -m examples.aria
+python -m pip install "git+https://github.com/ifelipelima/audit-service.git@main"
 ```
 
-Para ver o retry em ação, pare o PostgreSQL (`docker compose stop db`) durante a execução: a API responde `503` e o cliente repete a chamada até o banco voltar ou as tentativas acabarem.
+Após a instalação, basta importar a biblioteca:
+
+```python
+from client import AuditClient
+```
